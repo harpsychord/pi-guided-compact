@@ -29,7 +29,20 @@ extension falls back to pi's default compaction — compaction always happens.
 
 ## Output format
 
-The summary has six sections:
+The summary has a required header line followed by six sections.
+
+The header is the compact decision-record form, on the first line:
+
+`Status: <complete | pending input | incomplete | cannot verify>; Responsible owner: <person>; Author: <person or model name>; Date: <YYYY-MM-DD>; Scope: <task or subject>`
+
+The summarizer fills the values: status is one of the four, owner comes from the
+session's durable status/decision record when one is present (otherwise
+"unavailable"), author is the summarizing model, date is today's date, and
+scope names the task. If a generated summary does not start with a conforming
+header, the extension retries once with an explicit correction; if it still
+fails, the default compaction is used.
+
+The six sections are:
 
 1. `## Current state` — what is happening right now.
 2. `## Decided` — positions settled by the user or by completed work.

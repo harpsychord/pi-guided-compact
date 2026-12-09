@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.1.0]
+
+- Every generated summary must now begin with the compact decision-record
+  header line: `Status: …; Responsible owner: …; Author: …; Date: …; Scope: …`.
+  The prompt requires it; if a draft misses it, the extension retries once
+  with an explicit correction, and a second miss falls back to default
+  compaction.
+- Exported `hasHeader()` for the conformance check.
+- The prompt's header shape and field guide now name all four status values
+  (`complete`, `pending input`, `incomplete`, `cannot verify`), matching the
+  guidance set. Previously the prompt named only `complete | incomplete` while
+  `hasHeader()` accepted any non-semicolon value, so the instructions were
+  narrower than the check.
+
 ## [1.0.1]
 
 - Fix empty-summary fallback in workspaces where the session model

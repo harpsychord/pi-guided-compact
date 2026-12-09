@@ -14,7 +14,7 @@ import { uuidv7 } from "@earendil-works/pi-ai";
 import { existsSync } from "node:fs";
 import { loadConfig, saveGlobalConfig, configPath } from "./core/config.ts";
 import { discoverRecords } from "./core/discover.ts";
-import { buildSummaryPrompt } from "./core/prompt.ts";
+import { buildSummaryPrompt, HEADER_SHAPE } from "./core/prompt.ts";
 
 interface LastRun {
   at: string;
@@ -137,6 +137,30 @@ export default function (pi: ExtensionAPI) {
         return;
       }
 
+      if (!hasHeader(summary)) {
+        const note =
+          "The previous draft was rejected because it did not start with the required header line. " +
+          `Rewrite it so the first line is exactly this shape: ${HEADER_SHAPE}. ` +
+          "Output ONLY the corrected summary.";
+        const retry = await runSummarizer(ctx, buildSummaryPrompt({
+          conversationText,
+          previousSummary: preparation.previousSummary,
+          candidates,
+          droppedForBudget,
+          violationNote: note,
+        }), signal, cfg.outputMaxTokens);
+        summary = retry.text;
+        usage = retry.usage;
+        if (!summary.trim()) {
+          ctx.ui.notify("pi-guided-compact: retry produced an empty summary; falling back to default compaction", "warning");
+          return;
+        }
+        if (!hasHeader(summary)) {
+          ctx.ui.notify("pi-guided-compact: summary still missing the required header; falling back to default compaction", "warning");
+          return;
+        }
+      }
+
       lastRun = {
         at: new Date().toISOString(),
         reason,
@@ -220,4 +244,20 @@ async function runSummarizer(
     .map((c) => c.text)
     .join("\n");
   return { text, usage: response.usage };
+}
+
+/**
+ * A summary conforms when its first non-blank line is a compact header of
+ * the required shape: `Status: …; Responsible owner: …; Author: …; Date: …; Scope: …`.
+ * Only the five field labels are checked; the values are the summarizer's
+ * responsibility (the owner/author fields may legitimately read
+ * "unavailable" when the session supplies no name).
+ */
+export function hasHeader(summary: string): boolean {
+  const firstLine = summary
+    .split("\n")
+    .map((l) => l.trim())
+    .find((l) => l.length > 0);
+  if (!firstLine) return false;
+  return /^Status:[^;]+; Responsible owner: [^;]+; Author: [^;]+; Date: [^;]+; Scope: .+$/.test(firstLine);
 }

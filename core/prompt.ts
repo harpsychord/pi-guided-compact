@@ -9,6 +9,10 @@ export interface PromptInput {
   violationNote?: string;
 }
 
+/** The header line every summary must begin with, verbatim shape. */
+export const HEADER_SHAPE =
+  "Status: <complete | pending input | incomplete | cannot verify>; Responsible owner: <person>; Author: <person or model name>; Date: <YYYY-MM-DD>; Scope: <task or subject>";
+
 function candidateBlock(candidates: RecordCandidate[], droppedForBudget: string[]): string {
   const files = candidates
     .map((c) => {
@@ -35,7 +39,7 @@ export function buildSummaryPrompt(input: PromptInput): string {
   const parts: string[] = [];
 
   parts.push(
-    "You are summarizing the older part of a coding session. The summary replaces those messages as the only memory of what came before, and the session will continue from it. Output ONLY the summary.",
+    "You are summarizing the older part of a coding session. The summary replaces those messages as the only memory of what came before, and the session will continue from it. Output ONLY the summary, and start it with the required header line described under Rules.",
   );
 
   if (input.candidates.length > 0) {
@@ -62,7 +66,7 @@ export function buildSummaryPrompt(input: PromptInput): string {
 
   parts.push(
     [
-      "Write the summary in plain language, with exactly these sections in this order:",
+      "Write the summary in plain language, starting with the required header line (see Rules), followed by exactly these sections in this order:",
       "## Current state — what is happening right now.",
       "## Decided — positions settled by the user or by completed work, stated as settled.",
       "## Still open — each item states what would settle it.",
@@ -71,6 +75,13 @@ export function buildSummaryPrompt(input: PromptInput): string {
       "## Superseded — positions from the conversation or previous summary that no longer hold, and why. Write \"none\" if there are none.",
       "",
       "Rules:",
+      `- The summary must begin with a header line, exactly this shape, on the first line: ${HEADER_SHAPE}`,
+      "  - Status: one of complete, pending input, incomplete, or cannot verify.",
+      "  - Responsible owner: the person responsible for the work summarized; take it from the session's durable status/decision record when one is present among the candidates, otherwise from the conversation (a stated name), otherwise omit this field's value as 'unavailable' rather than guessing.",
+      "  - Author: the assistant that wrote this summary (use the model name if it is known, otherwise 'summarizer').",
+      "  - Date: today's date, YYYY-MM-DD.",
+      "  - Scope: one short phrase naming the task or subject the summary covers.",
+      "  - Separate the five fields with semicolons and keep the line on a single line.",
       "- Preserve exact file paths, function names, and error messages.",
       "- Keep each section concise.",
       "- If a record file was truncated or files were left out for length, do not guess at the missing content; say only that it exists.",
